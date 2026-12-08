@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>웹툰 이미지 PDF 병합</title>
-<meta name="claude:search" content="JPEG와 PNG 이미지를 끌어다 놓고 순서를 정한 뒤, 재압축 없이 무손실로 하나의 PDF로 합치는 웹앱입니다. 웹툰 컷을 세로로 이어 보기 좋게 이미지 한 장이 PDF 한 쪽이 됩니다. 썸네일 목록을 끌어서 순서를 바꾸고 파일 이름순 정렬, 되돌리기를 지원합니다. 이미지 to PDF 변환기, 만화 스캔 합치기 도구와 비슷합니다.">
+<meta name="claude:search" content="JPEG·PNG·WebP 이미지를 끌어다 놓고 순서를 정한 뒤 하나의 PDF나 세로로 이어 붙인 긴 JPEG로 합치는 웹앱입니다. PDF는 재압축 없이 원본 그대로 넣고, 용량 제한(50MB 미만)을 정하면 화질을 낮출지 가로 크기를 줄일지 골라 맞추고, 예상 가로 폭과 화질을 미리 보여 줍니다. 썸네일 목록을 끌어서 순서를 바꾸고 이름순 정렬, 되돌리기를 지원합니다. 이미지 to PDF 변환기, 웹툰 이어 붙이기 도구와 비슷합니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e3e3e3,#2c2c2c);--panel:light-dark(#f5f5f3,#1c1c1c);--band:#141414;--acc:#ff4d3d;--accInk:#ffffff;--bad:light-dark(#c62d1f,#ff8578)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding-inline:max(5vw,16px)}
@@ -27,7 +28,7 @@ h1{font:400 clamp(30px,5vw,46px)/1.05 "Black Han Sans","Noto Sans KR",sans-serif
 h1 b{color:var(--acc);font-weight:400}
 .lede{margin:0;color:#cfcfcf;max-width:34em;font-size:15px}
 main{max-width:1240px;margin:0 auto;padding:24px max(5vw,16px) 120px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:start}
-.side{position:sticky;top:16px;display:grid;gap:16px}
+.side{position:sticky;top:16px;display:grid;gap:16px;max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:thin;padding:4px;margin:-4px}
 .drop{border:2px dashed var(--ink);border-radius:14px;padding:22px 18px;text-align:center;cursor:pointer;background:var(--bg);transition:background .15s,border-color .15s}
 .drop:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .drop.over,body.over .drop{background:color-mix(in srgb,var(--acc) 12%,var(--bg));border-color:var(--acc)}
@@ -38,6 +39,28 @@ main{max-width:1240px;margin:0 auto;padding:24px max(5vw,16px) 120px;display:gri
 .card h2{margin:0;font-size:15px;font-weight:700}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .mbar{display:none}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:grid;gap:4px;align-content:start;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);min-height:76px}
+.seg b{font:400 22px/1 "Black Han Sans",sans-serif}
+.how b{font:700 15px/1.2 "Noto Sans KR",sans-serif}
+.how span{min-height:0}
+.seg small{font-size:13px;color:var(--mute);line-height:1.35}
+.seg input:checked+span{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.opt{display:grid;gap:12px}
+.lim{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.lim span{color:var(--mute)}
+input[type=number],select{font:16px "Noto Sans KR",system-ui,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=number]{width:92px}
+select{width:100%}
+input[type=number]:disabled{opacity:.45}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:28px}
+.est{border-left:4px solid var(--acc);padding:2px 0 2px 12px;display:grid;gap:2px;font-size:14px}
+.est b{font:400 24px/1.15 "Black Han Sans",sans-serif;white-space:nowrap}
+.est .sub{color:var(--mute)}
+.est .warn{color:var(--bad);font-weight:500;margin-top:4px}
 button,.btn{font:500 15px/1 "Noto Sans KR",system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -80,7 +103,7 @@ body.dragging{user-select:none;cursor:grabbing}
 .note{font-size:13px;color:var(--mute);margin:0;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 .toast.on{opacity:1}
-@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:40px}.side{display:contents}.drop{order:1}.sort{order:2}.strip{order:3}.make{order:4}.note{order:5}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:40px}.side{display:contents}.fmt{order:0}.drop{order:1}.sort{order:2}.strip{order:3}.make{order:4}.note{order:5}
 .mbar:not([hidden]){display:flex;position:sticky;bottom:0;z-index:3;gap:12px;align-items:center;background:var(--bg);border-top:1px solid var(--line);padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgb(0 0 0/.1)}
 .mbar b{font:400 22px/1 "Black Han Sans",sans-serif;white-space:nowrap}.mbar button{flex:1;width:auto;min-height:48px}}
 @media(max-width:520px){.it{grid-template-columns:36px 30px 64px minmax(0,1fr);gap:8px}.it .grip{width:36px}.thumb{width:64px;height:64px}.it>.grip,.it>.no,.it>.thumb{grid-row:span 2}.acts{grid-column:4}.toast{bottom:88px}.it .no{font-size:18px}.empty{grid-template-columns:minmax(0,1fr)}.empty svg{display:none}}
@@ -89,17 +112,25 @@ body.dragging{user-select:none;cursor:grabbing}
 </head>
 <body>
 <header class="band"><div class="hwrap">
-  <h1>웹툰 이미지 → <b>PDF</b></h1>
-  <p class="lede">JPEG·PNG를 끌어다 놓고 순서를 정하면 재압축 없이 그대로 한 권의 PDF로 묶습니다. 파일은 이 브라우저 밖으로 나가지 않습니다.</p>
+  <h1>웹툰 이미지 → <b>PDF·JPG</b></h1>
+  <p class="lede">JPEG·PNG·WebP를 끌어다 놓고 순서를 정하면 PDF 한 권이나 세로로 이은 긴 JPEG로 묶습니다. 모든 작업은 이 브라우저 안에서만 합니다.</p>
 </div></header>
 
 <main>
   <aside class="side">
+    <div class="card fmt">
+      <h2>무엇으로 만들까요</h2>
+      <div class="seg" role="radiogroup" aria-label="결과 형식">
+        <label><input type="radio" name="fmt" value="pdf" checked><span><b>PDF</b><small>한 장이 한 쪽 · 원본 화질</small></span></label>
+        <label><input type="radio" name="fmt" value="jpg"><span><b>JPEG</b><small>세로로 이은 긴 이미지</small></span></label>
+      </div>
+    </div>
+
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="이미지 파일 추가">
       <svg viewBox="0 0 64 84" aria-hidden="true"><rect x="2" y="2" width="60" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="2" y="30" width="60" height="30" rx="3" fill="#ff4d3d"/><rect x="2" y="64" width="60" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 36v16M24 44l8 8 8-8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <strong>여기로 끌어다 놓기</strong>
-      <span>또는 눌러서 선택 · 폴더도 됩니다</span>
-      <input type="file" id="pick" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden>
+      <span>JPEG·PNG·WebP · 눌러서 선택 · 폴더도 됩니다</span>
+      <input type="file" id="pick" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
     </div>
 
     <div class="card sort">
@@ -114,19 +145,29 @@ body.dragging{user-select:none;cursor:grabbing}
     </div>
 
     <div class="card make" id="make">
-      <div class="stats"><div><b id="sPages">0</b><small>쪽</small></div><div><b id="sSize">0 MB</b><small>이미지 합계</small></div></div>
+      <div class="stats"><div><b id="sPages">0</b><small>장</small></div><div><b id="sSize">0 MB</b><small>원본 합계</small></div></div>
       <label class="f" for="fname">파일 이름<input type="text" id="fname" value="웹툰" autocomplete="off"></label>
-      <label class="chk"><input type="checkbox" id="exif" checked> 사진의 회전 정보(EXIF) 반영 — 픽셀은 그대로, 쪽만 돌립니다</label>
+      <div id="jpgOpt" class="opt" hidden>
+        <label class="f" for="split">파일 나누기<select id="split"><option value="65000">자동 · 세로 65,000px마다 (JPEG 최대치)</option><option value="30000">세로 30,000px마다</option><option value="15000">세로 15,000px마다</option><option value="10000">세로 10,000px마다</option></select></label>
+      </div>
+      <div class="lim"><label class="chk" for="lim"><input type="checkbox" id="lim"> 용량 제한</label><input type="number" id="limMB" min="1" max="49.9" step="0.1" value="49" inputmode="decimal" aria-label="최대 용량 MB" disabled><span>MB 이하 (50MB 미만)</span></div>
+      <div class="seg how" id="howRow" role="radiogroup" aria-label="줄이는 방법" hidden>
+        <label><input type="radio" name="how" value="q" checked><span><b>화질 낮추기</b><small>가로 크기는 원본 그대로</small></span></label>
+        <label><input type="radio" name="how" value="w"><span><b>가로 줄이기</b><small>정한 화질은 그대로</small></span></label>
+      </div>
+      <label class="f" for="qual" id="qualRow"><span id="qualL">화질 <b>92</b></span><input type="range" id="qual" min="50" max="100" value="92"></label>
+      <div class="est" id="est" hidden aria-live="polite"></div>
+      <label class="chk"><input type="checkbox" id="exif" checked> 사진의 회전 정보(EXIF) 반영</label>
       <div class="bar"><i id="barI"></i></div>
       <button class="go" id="go" type="button" disabled>PDF 만들기</button>
       <p class="msg" id="msg" role="status"></p>
     </div>
-    <p class="note">JPEG는 원본 바이트를 그대로 넣고, PNG는 압축 데이터를 그대로 옮기거나(투명도·인터레이스가 있으면) 무손실로 다시 묶습니다. 이미지 한 장이 한 쪽이며 여백·리사이즈·화질 변경이 없습니다.</p>
+    <p class="note">PDF는 JPEG 원본 바이트와 PNG 픽셀을 그대로 넣습니다. WebP는 PDF에 그대로 못 넣어 픽셀을 풀어 무손실로 담으므로 원본보다 커집니다. 용량 제한을 걸면 이때만 다시 압축하며, 화질을 낮출지 가로를 줄일지 고를 수 있습니다. JPEG 출력은 이미지 폭이 서로 다르면 가장 넓은 폭에 맞춥니다.</p>
   </aside>
 
   <section class="strip" aria-labelledby="stripH">
     <h2 id="stripH">페이지 순서</h2>
-    <p id="hint">손잡이(⋮⋮)를 끌거나 화살표로 순서를 바꾸세요. 위에서부터 PDF 1쪽입니다.</p>
+    <p id="hint">손잡이(⋮⋮)를 끌거나 화살표로 순서를 바꾸세요. 위에서부터 차례로 이어집니다.</p>
     <ol class="list" id="list"></ol>
     <div class="empty" id="empty">
       <svg viewBox="0 0 120 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="10" y="6" width="100" height="44" rx="4"/><rect x="10" y="58" width="100" height="62" rx="4"/><rect x="10" y="128" width="100" height="36" rx="4"/></g><circle cx="40" cy="28" r="9" fill="#ff4d3d"/><path d="M60 36h36M60 24h28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M24 104l20-24 16 16 14-12 22 20" fill="none" stroke="#ff4d3d" stroke-width="4" stroke-linejoin="round"/></svg>
@@ -162,10 +203,144 @@ const cat = arrs => { let n = 0; for (const a of arrs) n += a.length; const o = 
 const pipe = async (data, ts) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ts)).arrayBuffer());
 const inflate = d => pipe(d, new DecompressionStream('deflate'));
 const deflate = d => pipe(d, new CompressionStream('deflate'));
+const yieldUI = () => new Promise(r => setTimeout(r));
+const STALE = new Error('stale');
+const MIME = { JPEG: 'image/jpeg', PNG: 'image/png', WebP: 'image/webp' };
+const disp = (m, ex) => ex && m.orient >= 5 ? [m.h, m.w] : [m.w, m.h];
+// Browsers always honour EXIF rotation when decoding, so to ignore it we decode a copy whose rotation tag says "normal"
+const decode = (m, ex) => {
+  let b = m.bytes;
+  if (!ex && m.orient > 1 && m.oAt) { b = b.slice(); b[m.oAt] = m.oLE ? 1 : 0; b[m.oAt + 1] = m.oLE ? 0 : 1; }
+  return createImageBitmap(new Blob([b], { type: MIME[m.kind] }));
+};
+const mkCtx = (w, h) => { const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return g; };
+const clen = d => Array.isArray(d) ? d.reduce((a, c) => a + c.length, 0) : d.length;
+
+/* ---------- baseline JPEG encoder (4:2:0), fed in horizontal bands so any height up to 65535 fits in memory ---------- */
+const ZZ = [0,1,5,6,14,15,27,28,2,4,7,13,16,26,29,42,3,8,12,17,25,30,41,43,9,11,18,24,31,40,44,53,10,19,23,32,39,45,52,54,20,22,33,38,46,51,55,60,21,34,37,47,50,56,59,61,35,36,48,49,57,58,62,63];
+const LQ = [16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99];
+const CQ = [17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99].concat(Array(32).fill(99));
+const AASF = [1, 1.387039845, 1.306562965, 1.175875602, 1, 0.785694958, 0.5411961, 0.275899379];
+const rg = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const HT = [
+  [0x00, [0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0], rg(0, 11)],
+  [0x10, [0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,0x7d], [0x01,0x02,0x03,0x00,0x04,0x11,0x05,0x12,0x21,0x31,0x41,0x06,0x13,0x51,0x61,0x07,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,0x08,0x23,0x42,0xb1,0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82,0x09,0x0a,0x16,0x17,0x18,0x19,0x1a,...rg(0x25,0x2a),...rg(0x34,0x3a),...rg(0x43,0x4a),...rg(0x53,0x5a),...rg(0x63,0x6a),...rg(0x73,0x7a),...rg(0x83,0x8a),...rg(0x92,0x9a),...rg(0xa2,0xaa),...rg(0xb2,0xba),...rg(0xc2,0xca),...rg(0xd2,0xda),...rg(0xe1,0xea),...rg(0xf1,0xfa)]],
+  [0x01, [0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0], rg(0, 11)],
+  [0x11, [0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,0x77], [0x00,0x01,0x02,0x03,0x11,0x04,0x05,0x21,0x31,0x06,0x12,0x41,0x51,0x07,0x61,0x71,0x13,0x22,0x32,0x81,0x08,0x14,0x42,0x91,0xa1,0xb1,0xc1,0x09,0x23,0x33,0x52,0xf0,0x15,0x62,0x72,0xd1,0x0a,0x16,0x24,0x34,0xe1,0x25,0xf1,0x17,0x18,0x19,0x1a,0x26,0x27,0x28,0x29,0x2a,...rg(0x35,0x3a),...rg(0x43,0x4a),...rg(0x53,0x5a),...rg(0x63,0x6a),...rg(0x73,0x7a),...rg(0x82,0x8a),...rg(0x92,0x9a),...rg(0xa2,0xaa),...rg(0xb2,0xba),...rg(0xc2,0xca),...rg(0xd2,0xda),...rg(0xe2,0xea),...rg(0xf2,0xfa)]]];
+const [DCL, ACL, DCC, ACC] = HT.map(([, bits, vals]) => { const c = new Uint16Array(256), l = new Uint8Array(256); let code = 0, k = 0; for (let n = 1; n <= 16; n++) { for (let i = 0; i < bits[n - 1]; i++) { c[vals[k]] = code++; l[vals[k++]] = n; } code <<= 1; } return { c, l }; });
+function fdct(d) {
+  for (let o = 0, st = 1, step = 8; ; ) {
+    for (let i = 0; i < 8; i++, o += step) {
+      const d0 = d[o], d1 = d[o + st], d2 = d[o + 2 * st], d3 = d[o + 3 * st], d4 = d[o + 4 * st], d5 = d[o + 5 * st], d6 = d[o + 6 * st], d7 = d[o + 7 * st];
+      const t0 = d0 + d7, t7 = d0 - d7, t1 = d1 + d6, t6 = d1 - d6, t2 = d2 + d5, t5 = d2 - d5, t3 = d3 + d4, t4 = d3 - d4;
+      let t10 = t0 + t3, t13 = t0 - t3, t11 = t1 + t2, t12 = t1 - t2;
+      d[o] = t10 + t11; d[o + 4 * st] = t10 - t11;
+      const z1 = (t12 + t13) * 0.707106781; d[o + 2 * st] = t13 + z1; d[o + 6 * st] = t13 - z1;
+      t10 = t4 + t5; t11 = t5 + t6; t12 = t6 + t7;
+      const z5 = (t10 - t12) * 0.382683433, z2 = 0.5411961 * t10 + z5, z4 = 1.306562965 * t12 + z5, z3 = t11 * 0.707106781;
+      const z11 = t7 + z3, z13 = t7 - z3;
+      d[o + 5 * st] = z13 + z2; d[o + 3 * st] = z13 - z2; d[o + st] = z11 + z4; d[o + 7 * st] = z11 - z4;
+    }
+    if (st === 8) break; o = 0; st = 8; step = 1;
+  }
+}
+function jpegEncoder(W, H, q) {
+  q = Math.max(1, Math.min(100, Math.round(q)));
+  const sf = q < 50 ? Math.floor(5000 / q) : 200 - 2 * q, scaleQ = t => t.map(v => Math.min(255, Math.max(1, Math.floor((v * sf + 50) / 100))));
+  const ql = scaleQ(LQ), qc = scaleQ(CQ), fd = t => Float32Array.from(t, (v, k) => 1 / (v * AASF[k >> 3] * AASF[k & 7] * 8));
+  const fl = fd(ql), fc = fd(qc), chunks = [];
+  let buf = new Uint8Array(1 << 16), bp = 0, acc = 0, nb = 0;
+  const byte = b => { if (bp === buf.length) { chunks.push(buf); buf = new Uint8Array(1 << 20); bp = 0; } buf[bp++] = b; };
+  const bits = (code, len) => { acc = (acc << len) | code; nb += len; while (nb >= 8) { const b = (acc >>> (nb - 8)) & 255; byte(b); if (b === 255) byte(0); nb -= 8; } acc &= (1 << nb) - 1; };
+  const w16 = v => { byte(v >> 8); byte(v & 255); };
+  [0xFF,0xD8,0xFF,0xE0,0,16,0x4A,0x46,0x49,0x46,0,1,1,0,0,1,0,1,0,0].forEach(byte);
+  byte(0xFF); byte(0xDB); w16(132);
+  for (const [id, t] of [[0, ql], [1, qc]]) { byte(id); const z = []; t.forEach((v, k) => z[ZZ[k]] = v); z.forEach(byte); }
+  byte(0xFF); byte(0xC0); w16(17); byte(8); w16(H); w16(W); byte(3); [1,0x22,0, 2,0x11,1, 3,0x11,1].forEach(byte);
+  byte(0xFF); byte(0xC4); w16(2 + HT.reduce((a, t) => a + 17 + t[2].length, 0));
+  for (const [id, b, v] of HT) { byte(id); b.forEach(byte); v.forEach(byte); }
+  byte(0xFF); byte(0xDA); w16(12); [3,1,0,2,0x11,3,0x11,0,0x3f,0].forEach(byte);
+  const DU = new Int32Array(64), Yb = [0, 1, 2, 3].map(() => new Float32Array(64)), CB = new Float32Array(64), CR = new Float32Array(64);
+  let py = 0, pcb = 0, pcr = 0;
+  const block = (blk, ft, dc, D, A) => {
+    fdct(blk);
+    for (let k = 0; k < 64; k++) DU[ZZ[k]] = Math.round(blk[k] * ft[k]);
+    const diff = DU[0] - dc, n = diff ? 32 - Math.clz32(diff < 0 ? -diff : diff) : 0;
+    bits(D.c[n], D.l[n]); if (n) bits(diff < 0 ? diff + (1 << n) - 1 : diff, n);
+    let end = 63; while (end > 0 && DU[end] === 0) end--;
+    let run = 0;
+    for (let i = 1; i <= end; i++) {
+      const v = DU[i]; if (v === 0) { run++; continue; }
+      while (run > 15) { bits(A.c[0xF0], A.l[0xF0]); run -= 16; }
+      const m = 32 - Math.clz32(v < 0 ? -v : v), sym = (run << 4) | m;
+      bits(A.c[sym], A.l[sym]); bits(v < 0 ? v + (1 << m) - 1 : v, m); run = 0;
+    }
+    if (end < 63) bits(A.c[0], A.l[0]);
+    return DU[0];
+  };
+  return {
+    rows(px, n) { // px: RGBA, width W, n rows (multiple of 16 except the last call)
+      for (let by = 0; by < n; by += 16) for (let bx = 0; bx < W; bx += 16) {
+        CB.fill(0); CR.fill(0);
+        for (let yy = 0; yy < 16; yy++) {
+          const o = Math.min(by + yy, n - 1) * W * 4, yb = (yy >> 3) * 2, yr = (yy & 7) * 8, cr = (yy >> 1) * 8;
+          for (let xx = 0; xx < 16; xx++) {
+            const p = o + Math.min(bx + xx, W - 1) * 4, r = px[p], g = px[p + 1], b = px[p + 2], c = cr + (xx >> 1);
+            Yb[yb + (xx >> 3)][yr + (xx & 7)] = 0.299 * r + 0.587 * g + 0.114 * b - 128;
+            CB[c] += -0.168736 * r - 0.331264 * g + 0.5 * b; CR[c] += 0.5 * r - 0.418688 * g - 0.081312 * b;
+          }
+        }
+        for (let k = 0; k < 64; k++) { CB[k] *= 0.25; CR[k] *= 0.25; }
+        for (let j = 0; j < 4; j++) py = block(Yb[j], fl, py, DCL, ACL);
+        pcb = block(CB, fc, pcb, DCC, ACC); pcr = block(CR, fc, pcr, DCC, ACC);
+      }
+    },
+    end() { if (nb) bits((1 << (8 - nb)) - 1, 8 - nb); byte(0xFF); byte(0xD9); chunks.push(buf.subarray(0, bp)); return chunks; }
+  };
+}
+// Draws pieces ({m} decoded on demand, or {bmp}) placed at output rows [Y, Y+h), full width W, on white; encodes rows y0..y1
+async function encodeStrip(W, y0, y1, pieces, q, ex, onRows) {
+  if (W > 65535 || y1 - y0 > 65535) throw new Error('JPEG는 한 변이 65,535px를 넘을 수 없습니다');
+  const enc = jpegEncoder(W, y1 - y0, q), B = Math.max(16, Math.floor(4e6 / W / 16) * 16);
+  const g = mkCtx(W, Math.min(B, y1 - y0)), open = new Map();
+  try {
+    for (let t = y0; t < y1; t += B) {
+      const n = Math.min(B, y1 - t);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, n);
+      for (const p of pieces) {
+        if (p.Y + p.h <= t) { if (open.has(p)) { open.get(p).close(); open.delete(p); } continue; }
+        if (p.Y >= t + n) continue;
+        let b = p.bmp || open.get(p);
+        if (!b) { b = await decode(p.m, ex); open.set(p, b); }
+        g.drawImage(b, 0, p.Y - t, W, p.h);
+      }
+      enc.rows(g.getImageData(0, 0, W, n).data, n);
+      onRows?.(n); await yieldUI();
+    }
+  } finally { for (const b of open.values()) b.close(); }
+  return enc.end();
+}
+
+/* ---------- zip (stored) for multi-part JPEG ---------- */
+const CRCT = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+const crc32 = ch => { let c = -1; for (const a of ch) for (let i = 0; i < a.length; i++) c = CRCT[(c ^ a[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+const le = (n, v) => { const b = new Uint8Array(n); for (let i = 0; i < n; i++) b[i] = Math.floor(v / 2 ** (8 * i)) & 255; return b; };
+function zip(files) {
+  const te = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const nm = te.encode(f.name), size = clen(f.chunks), crc = crc32(f.chunks), common = [le(2, 0x800), le(2, 0), le(2, 0), le(2, 33), le(4, crc), le(4, size), le(4, size), le(2, nm.length), le(2, 0)];
+    const lh = cat([le(4, 0x04034b50), le(2, 20), ...common, nm]);
+    cd.push(cat([le(4, 0x02014b50), le(2, 20), le(2, 20), ...common, le(2, 0), le(2, 0), le(2, 0), le(4, 0), le(4, off), nm]));
+    parts.push(lh, ...f.chunks); off += lh.length + size;
+  }
+  const c = cat(cd);
+  parts.push(c, cat([le(4, 0x06054b50), le(4, 0), le(2, files.length), le(2, files.length), le(4, c.length), le(4, off), le(2, 0)]));
+  return new Blob(parts, { type: 'application/zip' });
+}
 
 /* ---------- JPEG: read header only; bytes are embedded untouched (DCTDecode) ---------- */
 function parseJpeg(d) {
-  let p = 2, info = null, adobe = false, orient = 1; const icc = [];
+  let p = 2, info = null, adobe = false, orient = 1, oAt = 0, oLE = false; const icc = [];
   while (p + 4 <= d.length) {
     if (d[p] !== 0xFF) throw new Error('JPEG 구조를 읽을 수 없습니다');
     let m = d[p + 1]; if (m === 0xFF) { p++; continue; }
@@ -176,22 +351,22 @@ function parseJpeg(d) {
       info = { bpc: d[s], h: u16(d, s + 1), w: u16(d, s + 3), nc: d[s + 5] };
     else if (m === 0xEE && ascii(d, s, 5) === 'Adobe') adobe = true;
     else if (m === 0xE2 && ascii(d, s, 11) === 'ICC_PROFILE') icc.push([d[s + 12], d.subarray(s + 14, p + 2 + len)]);
-    else if (m === 0xE1 && ascii(d, s, 4) === 'Exif') orient = exifOrient(d, s + 6, p + 2 + len) || 1;
+    else if (m === 0xE1 && ascii(d, s, 4) === 'Exif') [orient, oAt, oLE] = exifOrient(d, s + 6, p + 2 + len);
     p += 2 + len;
   }
   if (!info || !info.w || !info.h) throw new Error('JPEG 크기 정보를 찾지 못했습니다');
   if (![1, 3, 4].includes(info.nc)) throw new Error('지원하지 않는 JPEG 색 구성입니다');
   icc.sort((a, b) => a[0] - b[0]);
-  return { kind: 'JPEG', w: info.w, h: info.h, nc: info.nc, bpc: info.bpc, adobe, orient, icc: icc.length ? cat(icc.map(x => x[1])) : null };
+  return { kind: 'JPEG', w: info.w, h: info.h, nc: info.nc, bpc: info.bpc, adobe, orient, oAt, oLE, icc: icc.length ? cat(icc.map(x => x[1])) : null };
 }
 function exifOrient(d, t, end) {
   try {
     const le = d[t] === 0x49, r16 = p => le ? d[p] | d[p + 1] << 8 : u16(d, p);
     const r32 = p => le ? (d[p] | d[p + 1] << 8 | d[p + 2] << 16 | d[p + 3] << 24) >>> 0 : u32(d, p);
     const ifd = t + r32(t + 4), n = r16(ifd);
-    for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (e + 12 > end) break; if (r16(e) === 0x0112) { const v = r16(e + 8); return v >= 1 && v <= 8 ? v : 1; } }
+    for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (e + 12 > end) break; if (r16(e) === 0x0112) { const v = r16(e + 8); return [v >= 1 && v <= 8 ? v : 1, e + 8, le]; } }
   } catch {}
-  return 1;
+  return [1, 0, false];
 }
 
 /* ---------- PNG: chunks; compressed IDAT passed through when PDF can take it as is ---------- */
@@ -271,6 +446,19 @@ async function preparePng(m) {
   return out;
 }
 
+async function prepareRaster(m) { // WebP: decoded pixels stored losslessly (Flate), alpha as SMask
+  const bmp = await decode(m, false), w = bmp.width, h = bmp.height, B = Math.max(1, Math.floor(4e6 / w));
+  const rgb = new Uint8Array(w * h * 3), al = new Uint8Array(w * h), g = mkCtx(w, Math.min(B, h)); let hasA = false;
+  for (let t = 0; t < h; t += B) {
+    const n = Math.min(B, h - t); g.clearRect(0, 0, w, n); g.drawImage(bmp, 0, -t);
+    const d = g.getImageData(0, 0, w, n).data;
+    for (let i = 0, j = t * w; i < d.length; i += 4, j++) { rgb[j * 3] = d[i]; rgb[j * 3 + 1] = d[i + 1]; rgb[j * 3 + 2] = d[i + 2]; al[j] = d[i + 3]; if (d[i + 3] !== 255) hasA = true; }
+    await yieldUI();
+  }
+  bmp.close();
+  return { w, h, bpc: 8, cs: '/DeviceRGB', filter: '/FlateDecode', data: await deflate(rgb), smask: hasA ? { data: await deflate(al), bpc: 8 } : null };
+}
+
 function prepareJpeg(m) {
   return { w: m.w, h: m.h, bpc: m.bpc, filter: '/DCTDecode', data: m.bytes,
     cs: m.nc === 1 ? '/DeviceGray' : m.nc === 3 ? '/DeviceRGB' : '/DeviceCMYK', iccN: m.nc, icc: m.icc, iccFiltered: false,
@@ -286,17 +474,19 @@ function orientMatrix(o, dw, dh) { // maps the image unit square onto the displa
            5: [0,-dh,-dw,0,dw,dh], 6: [0,-dh,dw,0,0,dh], 7: [0,dh,dw,0,0,0], 8: [0,dh,-dw,0,dw,0] }[o];
 }
 
-async function buildPdf(src, title, useExif, onProg) {
+async function buildPdf(src, title, o, onProg) { // o: {exif, lossy: {s, q} | null}
+  const useExif = o.exif, L = o.lossy;
   const parts = [], off = []; let pos = 0, n = 3;
   const put = x => { if (typeof x === 'string') x = latin(x); parts.push(x); pos += x.length; };
   const obj = (id, body) => { off[id] = pos; put(`${id} 0 obj\n${body}\nendobj\n`); };
-  const stream = (id, dict, data) => { off[id] = pos; put(`${id} 0 obj\n<<${dict} /Length ${data.length}>>\nstream\n`); put(data); put('\nendstream\nendobj\n'); };
+  const stream = (id, dict, data) => { off[id] = pos; put(`${id} 0 obj\n<<${dict} /Length ${clen(data)}>>\nstream\n`); Array.isArray(data) ? data.forEach(put) : put(data); put('\nendstream\nendobj\n'); };
   put('%PDF-1.7\n'); put(new Uint8Array([37, 0xE2, 0xE3, 0xCF, 0xD3, 10]));
-  const dims = src.map(m => { const sw = useExif && m.orient >= 5; return [sw ? m.h : m.w, sw ? m.w : m.h]; });
+  const dims = src.map(m => { const d = disp(m, useExif); return L ? d.map(v => Math.max(1, Math.round(v * L.s))) : d; });
   const scale = Math.min(1, 14400 / Math.max(...dims.flat())); // PDF viewers cap a page side at 14400 pt
   const kids = [];
   for (let i = 0; i < src.length; i++) {
-    const m = src[i], im = m.kind === 'JPEG' ? prepareJpeg(m) : await preparePng(m);
+    const m = src[i], im = L ? { w: dims[i][0], h: dims[i][1], bpc: 8, cs: '/DeviceRGB', filter: '/DCTDecode', data: await encodeStrip(dims[i][0], 0, dims[i][1], [{ m, Y: 0, h: dims[i][1] }], L.q, useExif) }
+      : m.kind === 'JPEG' ? prepareJpeg(m) : m.kind === 'PNG' ? await preparePng(m) : await prepareRaster(m);
     const imId = ++n, pgId = ++n, ctId = ++n; let extra = '';
     let cs = im.cs;
     if (im.icc) {
@@ -310,7 +500,7 @@ async function buildPdf(src, title, useExif, onProg) {
     if (im.parms) extra += ` /DecodeParms ${im.parms}`;
     stream(imId, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace ${cs} /BitsPerComponent ${im.bpc} /Filter ${im.filter}${extra}`, im.data);
     const [dw, dh] = dims[i].map(v => v * scale);
-    const mtx = orientMatrix(useExif ? m.orient : 1, dw, dh).map(num).join(' ');
+    const mtx = orientMatrix(useExif && !L ? m.orient : 1, dw, dh).map(num).join(' ');
     stream(ctId, '', latin(`q ${mtx} cm /Im0 Do Q`));
     obj(pgId, `<</Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(dw)} ${num(dh)}] /Resources <</XObject <</Im0 ${imId} 0 R>>>> /Contents ${ctId} 0 R>>`);
     kids.push(pgId);
@@ -324,6 +514,77 @@ async function buildPdf(src, title, useExif, onProg) {
   for (let i = 1; i <= n; i++) x += String(off[i]).padStart(10, '0') + ' 00000 n \n';
   put(x + `trailer\n<</Size ${n + 1} /Root 1 0 R /Info 3 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
+}
+
+/* ---------- long JPEG ---------- */
+function layout(src, W, ex) { let Y = 0; return src.map(m => { const [dw, dh] = disp(m, ex), h = Math.max(1, Math.round(dh * W / dw)), p = { m, Y, h }; Y += h; return p; }); }
+function cuts(pieces, maxH) {
+  const total = pieces.length ? pieces.at(-1).Y + pieces.at(-1).h : 0, out = []; let a = 0;
+  for (const p of pieces) {
+    const end = p.Y + p.h;
+    if (end - a > maxH) { if (p.Y > a) { out.push([a, p.Y]); a = p.Y; } while (end - a > maxH) { out.push([a, a + maxH]); a += maxH; } }
+  }
+  if (total > a) out.push([a, total]);
+  return out;
+}
+async function buildJpeg(src, title, o, onProg) { // o: {s, q, exif, maxH}
+  const W = Math.max(16, Math.round(baseW(src, o.exif) * o.s)), pieces = layout(src, W, o.exif), ranges = cuts(pieces, o.maxH);
+  const H = pieces.at(-1).Y + pieces.at(-1).h, files = []; let done = 0;
+  for (let i = 0; i < ranges.length; i++) {
+    const [a, b] = ranges[i], mine = pieces.filter(p => p.Y < b && p.Y + p.h > a);
+    const chunks = await encodeStrip(W, a, b, mine, o.q, o.exif, n => { done += n; onProg(done / H); });
+    files.push({ name: ranges.length > 1 ? `${title}_${String(i + 1).padStart(2, '0')}.jpg` : title + '.jpg', chunks });
+  }
+  return { blob: files.length > 1 ? zip(files) : new Blob(files[0].chunks, { type: 'image/jpeg' }), ext: files.length > 1 ? 'zip' : 'jpg', W, H, n: files.length };
+}
+
+/* ---------- size planning: encode sample strips, extrapolate by area ---------- */
+const baseW = (src, ex) => Math.max(...src.map(m => disp(m, ex)[0]));
+let samp = { key: '' };
+async function samples(ex, alive) {
+  const key = items.map(m => m.id).sort((a, b) => a - b).join(',') + '|' + ex;
+  if (samp.key === key) return samp;
+  const n = items.length, k = Math.min(n, 12), strips = [];
+  for (let j = 0; j < k; j++) {
+    const m = items[Math.floor((j + 0.5) * n / k)], b = await decode(m, ex);
+    const sh = Math.min(b.height, 384), sy = Math.floor((b.height - sh) * ((j * 0.618 + 0.3) % 1));
+    strips.push({ dw: b.width, sh, bmp: await createImageBitmap(b, 0, sy, b.width, sh) }); b.close();
+    if (!alive()) { strips.forEach(s => s.bmp.close()); throw STALE; }
+  }
+  const old = samp;
+  samp = { key, strips, area: items.reduce((a, m) => { const [w, h] = disp(m, ex); return a + w * h; }, 0) };
+  setTimeout(() => old.strips?.forEach(s => s.bmp.close()), 5000);
+  return samp;
+}
+async function estimate(o, s, q, alive) {
+  const S = await samples(o.exif, alive), Wt = baseW(items, o.exif); let bytes = 0, area = 0;
+  for (const st of S.strips) {
+    const k = o.fmt === 'jpg' ? Wt * s / st.dw : s, W = Math.max(16, Math.round(st.dw * k)), h = Math.max(16, Math.round(st.sh * k));
+    bytes += clen(await encodeStrip(W, 0, h, [{ bmp: st.bmp, Y: 0, h }], q, o.exif)) - 600; area += st.dw * st.sh;
+    if (!alive()) throw STALE;
+  }
+  return bytes / area * S.area + (o.fmt === 'pdf' ? items.length * 500 + 2000 : 2000);
+}
+async function plan(o, alive, forceLossy) {
+  const Wt = baseW(items, o.exif), orig = items.reduce((a, m) => a + m.size, 0), webp = items.some(m => m.kind === 'WebP');
+  if (o.fmt === 'pdf' && !forceLossy && (!o.lim || (!webp && orig + items.length * 600 < o.lim))) return { lossless: true, Wt, W: Wt, est: webp ? null : orig };
+  if (!o.lim) return { s: 1, q: o.q, Wt, W: Wt, est: await estimate(o, 1, o.q, alive) };
+  const goal = o.lim * 0.93;
+  if (o.how === 'q') { // keep width, find the highest quality that fits
+    let e = await estimate(o, 1, 95, alive);
+    if (e <= goal) return { s: 1, q: 95, Wt, W: Wt, est: e };
+    let lo = 4, hi = 95, best = null;
+    while (hi - lo > 1) { const q = (lo + hi) >> 1; e = await estimate(o, 1, q, alive); if (e <= goal) { lo = q; best = { q, est: e }; } else hi = q; }
+    if (!best) throw new Error('화질을 최저로 낮춰도 이 용량에 맞지 않습니다. "가로 줄이기"를 고르거나 용량을 늘려 주세요');
+    return { s: 1, q: best.q, Wt, W: Wt, est: best.est };
+  }
+  // keep the chosen quality, find the largest width that fits
+  let e = await estimate(o, 1, o.q, alive);
+  if (e <= goal) return { s: 1, q: o.q, Wt, W: Wt, est: e };
+  let lo = 0.03, hi = 1, best = null;
+  for (let i = 0; i < 8; i++) { const sc = (lo + hi) / 2; e = await estimate(o, sc, o.q, alive); if (e <= goal) { lo = sc; best = { s: sc, est: e }; } else hi = sc; }
+  if (!best) throw new Error('이미지가 너무 많아 이 용량에 맞출 수 없습니다. 용량을 늘리거나 나눠서 만들어 주세요');
+  return { s: best.s, q: o.q, Wt, W: Math.round(Wt * best.s), est: best.est };
 }
 
 /* ---------- adding files ---------- */
@@ -343,7 +604,11 @@ async function addFiles(files) {
       let m;
       if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) m = parseJpeg(bytes);
       else if (u32(bytes, 0) === 0x89504E47) m = parsePng(bytes);
-      else { if (!/^\./.test(f.name)) bad.push(f.name + ' (JPEG/PNG 아님)'); continue; }
+      else if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') {
+        let b; try { b = await createImageBitmap(new Blob([bytes], { type: 'image/webp' })); } catch { throw new Error('이 브라우저가 읽지 못하는 WebP'); }
+        m = { kind: 'WebP', w: b.width, h: b.height, orient: 1 }; b.close();
+      }
+      else { if (!/^\./.test(f.name)) bad.push(f.name + ' (JPEG/PNG/WebP 아님)'); continue; }
       fresh.push(Object.assign(m, { id: ++seq, name: f.webkitRelativePath || f.name, bytes, size: f.size, url: URL.createObjectURL(f) }));
     } catch (e) { bad.push(f.name + ' (' + e.message + ')'); }
   }
@@ -380,6 +645,7 @@ function render() {
   $('go').disabled = !items.length; $('undo').disabled = !hist.length;
   $('mbar').hidden = !items.length; $('mPages').textContent = items.length + '쪽';
   for (const b of ['sortAsc', 'sortDesc', 'clear']) $(b).disabled = !items.length;
+  syncOpts();
 }
 const renumber = () => list.querySelectorAll('.no').forEach((e, i) => e.textContent = i + 1);
 
@@ -466,17 +732,76 @@ async function saveBlob(blob, name) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   return '다운로드를 시작했습니다';
 }
+/* ---------- options, live estimate ---------- */
+const fmtOf = () => document.querySelector('input[name=fmt]:checked').value;
+const opt = () => ({ fmt: fmtOf(), lim: $('lim').checked ? Math.min(49.9, Math.max(1, +$('limMB').value || 49)) * 1048576 : 0, q: +$('qual').value, how: document.querySelector('input[name=how]:checked').value, exif: $('exif').checked, maxH: +$('split').value });
+const optKey = o => JSON.stringify(o) + items.map(m => m.id).join(',');
+const comma = n => n.toLocaleString('ko-KR');
+let estTok = 0, estT, cur = null;
+function syncOpts() {
+  const f = fmtOf(), lim = $('lim').checked, label = f === 'pdf' ? 'PDF 만들기' : 'JPEG 만들기';
+  const how = document.querySelector('input[name=how]:checked').value;
+  $('jpgOpt').hidden = f !== 'jpg'; $('limMB').disabled = !lim; $('howRow').hidden = !lim;
+  $('qualRow').hidden = lim ? how !== 'w' : f !== 'jpg';
+  $('qualL').innerHTML = `${lim ? '유지할 화질' : '화질'} <b>${+$('qual').value}</b>`;
+  $('go').textContent = $('mgo').textContent = label;
+  clearTimeout(estT); estT = setTimeout(runEst, 350);
+}
+function showPlan(p, o) {
+  const box = $('est'), h = [];
+  if (p.lossless) {
+    h.push(`<b>원본 그대로</b><span class="sub">가로 ${comma(p.Wt)}px${p.est ? ` · 약 ${mb(p.est)}` : ''}${o.lim ? ' · 제한보다 작아 줄이지 않습니다' : ''}</span>`);
+    if (!p.est) h.push('<span class="sub">WebP가 있어 픽셀을 풀어 담으므로 원본 합계보다 커집니다</span>');
+  } else {
+    const H = o.fmt === 'jpg' ? layout(items, p.W, o.exif).reduce((a, x) => a + x.h, 0) : 0;
+    h.push(`<b>가로 ${comma(p.W)}px</b><span class="sub">${p.W < p.Wt ? `원본 ${comma(p.Wt)}px의 ${Math.round(p.W / p.Wt * 100)}% · ` : '원본 크기 · '}화질 ${p.q} · 예상 약 ${mb(p.est)}</span>`);
+    if (o.fmt === 'jpg') { const n = cuts(layout(items, p.W, o.exif), o.maxH).length; h.push(`<span class="sub">세로 총 ${comma(H)}px · ${n > 1 ? `JPEG ${n}개를 zip 하나로` : 'JPEG 1개'}</span>`); }
+    else if (new Set(items.map(m => disp(m, o.exif)[0])).size > 1) h.push('<span class="sub">가로는 가장 넓은 쪽 기준이고, 쪽마다 같은 비율로 줄입니다</span>');
+    if (o.lim && o.how === 'q' && p.q < 50) h.push(`<span class="warn">화질이 ${p.q}까지 내려가 글자 테두리가 뭉개지고 얼룩이 보일 수 있습니다. 용량 제한을 늘리거나 "가로 줄이기"를 써 보세요.</span>`);
+    if (p.W <= 600 && p.W < p.Wt) h.push(`<span class="warn">가로가 ${comma(p.W)}px라 너무 작아서 글자를 읽기 어려울 수 있습니다. 용량 제한을 늘리거나 회차를 나눠서 만들어 보세요.</span>`);
+  }
+  box.innerHTML = h.join(''); box.hidden = false;
+}
+async function runEst() {
+  const tok = ++estTok, alive = () => tok === estTok, o = opt(), box = $('est');
+  if (!items.length) { box.hidden = true; return; }
+  if (cur && cur.key === optKey(o)) { showPlan(cur.p, o); return; }
+  box.hidden = false; box.innerHTML = '<span class="sub">예상 크기 계산 중…</span>';
+  try { const p = await plan(o, alive); if (!alive()) return; cur = { key: optKey(o), p }; showPlan(p, o); }
+  catch (e) { if (e !== STALE && alive()) box.innerHTML = `<span class="warn">${esc(e.message || e)}</span>`; }
+}
+document.querySelectorAll('input[name=fmt], input[name=how]').forEach(r => r.onchange = syncOpts);
+for (const id of ['lim', 'exif', 'split']) $(id).onchange = syncOpts;
+$('qual').oninput = syncOpts; $('limMB').oninput = syncOpts;
+$('limMB').onchange = () => { const v = +$('limMB').value; if (!(v >= 1 && v < 50)) { $('limMB').value = v >= 50 ? 49.9 : 1; toast('용량은 1MB 이상 50MB 미만으로 정해 주세요'); } syncOpts(); };
+
+/* ---------- make ---------- */
 $('go').onclick = async () => {
   const go = $('go'), msg = $('msg'), make = $('make');
-  const title = $('fname').value.trim().replace(/\.pdf$/i, '') || '웹툰';
+  const title = ($('fname').value.trim().replace(/\.(pdf|jpe?g|zip)$/i, '') || '웹툰').replace(/[\\/:*?"<>|]/g, '_');
   if (go.disabled) return;
-  go.disabled = $('mgo').disabled = true; msg.className = 'msg'; msg.textContent = '만드는 중…'; make.classList.add('busy');
+  go.disabled = $('mgo').disabled = true; msg.className = 'msg'; msg.textContent = '준비 중…'; make.classList.add('busy');
+  const bar = f => { $('barI').style.width = (f * 100).toFixed(1) + '%'; };
   try {
-    const blob = await buildPdf(items.slice(), title, $('exif').checked, f => { $('barI').style.width = (f * 100).toFixed(1) + '%'; msg.textContent = `만드는 중… ${Math.round(f * items.length)}/${items.length}쪽`; });
-    const r = await saveBlob(blob, title.replace(/[\\/:*?"<>|]/g, '_') + '.pdf');
-    msg.textContent = `${items.length}쪽 · ${mb(blob.size)} PDF — ${r}`;
+    const o = opt(), src = items.slice();
+    let p = cur && cur.key === optKey(o) ? cur.p : (msg.textContent = '용량 맞출 설정을 계산하는 중…', await plan(o, () => true));
+    let s = p.s, q = p.q, out;
+    for (let tries = 0; ; tries++) {
+      if (o.fmt === 'pdf') {
+        const blob = await buildPdf(src, title, { exif: o.exif, lossy: p.lossless ? null : { s, q } }, f => { bar(f); msg.textContent = `만드는 중… ${Math.round(f * src.length)}/${src.length}쪽`; });
+        out = { blob, ext: 'pdf', W: p.lossless ? p.Wt : Math.round(p.Wt * s) };
+      } else out = await buildJpeg(src, title, { s, q, exif: o.exif, maxH: o.maxH }, f => { bar(f); msg.textContent = `만드는 중… ${Math.round(f * 100)}%`; });
+      if (!o.lim || out.blob.size <= o.lim || tries >= 3) break;
+      if (p.lossless) { msg.textContent = '원본 그대로는 제한을 넘어 다시 계산하는 중…'; p = await plan(o, () => true, true); s = p.s; q = p.q; continue; }
+      if (o.how === 'q') q = Math.max(4, q - (out.blob.size > o.lim * 1.15 ? 10 : 4)); else s *= Math.sqrt(o.lim * 0.94 / out.blob.size);
+      msg.textContent = '예상보다 커서 조금 더 줄이는 중…';
+    }
+    const r = await saveBlob(out.blob, `${title}.${out.ext}`);
+    const desc = out.ext === 'pdf' ? `${src.length}쪽 PDF` : `${comma(out.W)}×${comma(out.H)}px JPEG${out.n > 1 ? ` ${out.n}개(zip)` : ''}`;
+    const over = o.lim && out.blob.size > o.lim ? ' · 제한을 조금 넘었습니다' : '';
+    msg.textContent = `${desc} · 가로 ${comma(out.W)}px${p.lossless ? '' : ` · 화질 ${q}`} · ${mb(out.blob.size)}${over} — ${r}`;
   } catch (e) { msg.className = 'msg bad'; msg.textContent = '만들지 못했습니다: ' + (e.message || e); }
-  finally { go.disabled = !items.length; $('mgo').disabled = false; make.classList.remove('busy'); $('barI').style.width = '0'; }
+  finally { go.disabled = !items.length; $('mgo').disabled = false; make.classList.remove('busy'); bar(0); }
 };
 $('mgo').onclick = () => { $('make').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('go').click(); };
 render();
