@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹툰 이미지 PDF 병합</title>
+<meta name="claude:search" content="JPEG와 PNG 이미지를 끌어다 놓고 순서를 정한 뒤, 재압축 없이 무손실로 하나의 PDF로 합치는 웹앱입니다. 웹툰 컷을 세로로 이어 보기 좋게 이미지 한 장이 PDF 한 쪽이 됩니다. 썸네일 목록을 끌어서 순서를 바꾸고 파일 이름순 정렬, 되돌리기를 지원합니다. 이미지 to PDF 변환기, 만화 스캔 합치기 도구와 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, quick and friendly, no fuss
+   IDEA a webtoon strip: panels stacked top to bottom with white gutters, like the episode you will read
+   PICTURE the file list itself, drawn as a vertical strip of panels with page numbers in the gutter
+   COLOUR white paper, ink black band, hot coral accent for the one action; night is ink with the same coral
+   TYPE Black Han Sans for the title and big numbers + Noto Sans KR
+   LAYOUT laptop: controls column left (sticky), strip right; phone: title, drop zone, strip, sticky make bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e3e3e3,#2c2c2c);--panel:light-dark(#f5f5f3,#1c1c1c);--band:#141414;--acc:#ff4d3d;--accInk:#ffffff;--bad:light-dark(#c62d1f,#ff8578)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-inline:max(5vw,16px)}
+header.band{background:var(--band);color:#fff;padding-block:22px 20px}
+.hwrap{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:end;gap:8px 28px;justify-content:space-between}
+h1{font:400 clamp(30px,5vw,46px)/1.05 "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0}
+h1 b{color:var(--acc);font-weight:400}
+.lede{margin:0;color:#cfcfcf;max-width:34em;font-size:15px}
+main{max-width:1240px;margin:0 auto;padding:24px max(5vw,16px) 120px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:start}
+.side{position:sticky;top:16px;display:grid;gap:16px}
+.drop{border:2px dashed var(--ink);border-radius:14px;padding:22px 18px;text-align:center;cursor:pointer;background:var(--bg);transition:background .15s,border-color .15s}
+.drop:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.drop.over,body.over .drop{background:color-mix(in srgb,var(--acc) 12%,var(--bg));border-color:var(--acc)}
+.drop svg{width:64px;height:84px;display:block;margin:0 auto 10px}
+.drop strong{display:block;font-size:17px}
+.drop span{color:var(--mute);font-size:14px}
+.card{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:12px}
+.card h2{margin:0;font-size:15px;font-weight:700}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.mbar{display:none}
+button,.btn{font:500 15px/1 "Noto Sans KR",system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:700;font-size:17px;width:100%;min-height:52px}
+button.go:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input[type=text]{font:16px "Noto Sans KR",system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4}
+label.chk input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc);flex:none}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stats div{display:grid}
+.stats b{font:400 30px/1 "Black Han Sans",sans-serif;white-space:nowrap}
+.stats small{color:var(--mute);font-size:13px}
+.msg{font-size:14px;margin:0;min-height:1.4em}
+.msg.bad{color:var(--bad)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.busy .bar{display:block}
+.strip h2{font:400 26px/1.1 "Black Han Sans",sans-serif;margin:0 0 4px}
+.strip>p{margin:0 0 14px;color:var(--mute);font-size:14px}
+ol.list{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.it{display:grid;grid-template-columns:44px 44px 96px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+.it .grip{border:0;background:none;padding:0;min-height:44px;width:44px;cursor:grab;touch-action:none;color:var(--mute)}
+.it .grip svg{width:18px;height:22px}
+.it .no{font:400 22px/1 "Black Han Sans",sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.thumb{width:96px;height:72px;border:2px solid var(--ink);border-radius:4px;overflow:hidden;background:var(--panel)}
+.thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.meta b{display:block;font-weight:500;overflow-wrap:anywhere;line-height:1.35}
+.meta small{color:var(--mute);font-size:13px}
+.acts{display:flex;gap:4px}
+.acts button{min-height:40px;width:40px;padding:0;border-color:var(--line);font-size:16px}
+.it.drag{position:relative;z-index:2;box-shadow:0 8px 24px rgb(0 0 0/.18);border-radius:10px;outline:2px solid var(--acc)}
+.it.drag .grip{cursor:grabbing}
+body.dragging{user-select:none;cursor:grabbing}
+.empty{border:1.5px solid var(--line);border-radius:14px;padding:28px 20px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:22px;align-items:center}
+.empty svg{width:120px;height:170px}
+.empty h3{margin:0 0 6px;font-size:18px}
+.empty p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.note{font-size:13px;color:var(--mute);margin:0;line-height:1.5}
+.toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:40px}.side{display:contents}.drop{order:1}.sort{order:2}.strip{order:3}.make{order:4}.note{order:5}
+.mbar:not([hidden]){display:flex;position:sticky;bottom:0;z-index:3;gap:12px;align-items:center;background:var(--bg);border-top:1px solid var(--line);padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgb(0 0 0/.1)}
+.mbar b{font:400 22px/1 "Black Han Sans",sans-serif;white-space:nowrap}.mbar button{flex:1;width:auto;min-height:48px}}
+@media(max-width:520px){.it{grid-template-columns:36px 30px 64px minmax(0,1fr);gap:8px}.it .grip{width:36px}.thumb{width:64px;height:64px}.it>.grip,.it>.no,.it>.thumb{grid-row:span 2}.acts{grid-column:4}.toast{bottom:88px}.it .no{font-size:18px}.empty{grid-template-columns:minmax(0,1fr)}.empty svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="hwrap">
+  <h1>웹툰 이미지 → <b>PDF</b></h1>
+  <p class="lede">JPEG·PNG를 끌어다 놓고 순서를 정하면 재압축 없이 그대로 한 권의 PDF로 묶습니다. 파일은 이 브라우저 밖으로 나가지 않습니다.</p>
+</div></header>
+
+<main>
+  <aside class="side">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="이미지 파일 추가">
+      <svg viewBox="0 0 64 84" aria-hidden="true"><rect x="2" y="2" width="60" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="2" y="30" width="60" height="30" rx="3" fill="#ff4d3d"/><rect x="2" y="64" width="60" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 36v16M24 44l8 8 8-8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <strong>여기로 끌어다 놓기</strong>
+      <span>또는 눌러서 선택 · 폴더도 됩니다</span>
+      <input type="file" id="pick" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden>
+    </div>
+
+    <div class="card sort">
+      <h2>순서</h2>
+      <div class="row2">
+        <button id="sortAsc" type="button">이름순</button>
+        <button id="sortDesc" type="button">이름 역순</button>
+        <button id="undo" type="button" title="Ctrl+Z">되돌리기</button>
+        <button id="clear" type="button">모두 지우기</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="autoSort" checked> 새로 추가한 파일은 이름순(1, 2, 10…)으로 붙이기</label>
+    </div>
+
+    <div class="card make" id="make">
+      <div class="stats"><div><b id="sPages">0</b><small>쪽</small></div><div><b id="sSize">0 MB</b><small>이미지 합계</small></div></div>
+      <label class="f" for="fname">파일 이름<input type="text" id="fname" value="웹툰" autocomplete="off"></label>
+      <label class="chk"><input type="checkbox" id="exif" checked> 사진의 회전 정보(EXIF) 반영 — 픽셀은 그대로, 쪽만 돌립니다</label>
+      <div class="bar"><i id="barI"></i></div>
+      <button class="go" id="go" type="button" disabled>PDF 만들기</button>
+      <p class="msg" id="msg" role="status"></p>
+    </div>
+    <p class="note">JPEG는 원본 바이트를 그대로 넣고, PNG는 압축 데이터를 그대로 옮기거나(투명도·인터레이스가 있으면) 무손실로 다시 묶습니다. 이미지 한 장이 한 쪽이며 여백·리사이즈·화질 변경이 없습니다.</p>
+  </aside>
+
+  <section class="strip" aria-labelledby="stripH">
+    <h2 id="stripH">페이지 순서</h2>
+    <p id="hint">손잡이(⋮⋮)를 끌거나 화살표로 순서를 바꾸세요. 위에서부터 PDF 1쪽입니다.</p>
+    <ol class="list" id="list"></ol>
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 120 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="10" y="6" width="100" height="44" rx="4"/><rect x="10" y="58" width="100" height="62" rx="4"/><rect x="10" y="128" width="100" height="36" rx="4"/></g><circle cx="40" cy="28" r="9" fill="#ff4d3d"/><path d="M60 36h36M60 24h28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M24 104l20-24 16 16 14-12 22 20" fill="none" stroke="#ff4d3d" stroke-width="4" stroke-linejoin="round"/></svg>
+      <div>
+        <h3>아직 이미지가 없습니다</h3>
+        <p>웹툰 컷 파일(001.jpg, 002.jpg …)이나 폴더를 왼쪽 상자에 놓으세요. 한 번에 수백 장도 괜찮습니다.</p>
+        <button id="demo" type="button">예시 이미지 3장으로 해 보기</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="mbar" id="mbar" hidden><b id="mPages">0쪽</b><button class="go" id="mgo" type="button">PDF 만들기</button></div>
+<div class="toast" id="toast" role="alert"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const list = $('list'), drop = $('drop'), pick = $('pick');
+const coll = new Intl.Collator('ko', {numeric: true, sensitivity: 'base'});
+let items = [], hist = [], seq = 0, dl = null;
+
+/* ---------- download channel: Claude artifact capability, else plain link ---------- */
+(async () => { try { dl = await window.claude?.use?.('downloads') || null; } catch { dl = null; } })();
+
+/* ---------- small helpers ---------- */
+const u16 = (d, p) => d[p] << 8 | d[p + 1];
+const u32 = (d, p) => (d[p] << 24 | d[p + 1] << 16 | d[p + 2] << 8 | d[p + 3]) >>> 0;
+const ascii = (d, p, n) => String.fromCharCode(...d.subarray(p, p + n));
+const mb = n => n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); };
+const cat = arrs => { let n = 0; for (const a of arrs) n += a.length; const o = new Uint8Array(n); n = 0; for (const a of arrs) { o.set(a, n); n += a.length; } return o; };
+const pipe = async (data, ts) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ts)).arrayBuffer());
+const inflate = d => pipe(d, new DecompressionStream('deflate'));
+const deflate = d => pipe(d, new CompressionStream('deflate'));
+
+/* ---------- JPEG: read header only; bytes are embedded untouched (DCTDecode) ---------- */
+function parseJpeg(d) {
+  let p = 2, info = null, adobe = false, orient = 1; const icc = [];
+  while (p + 4 <= d.length) {
+    if (d[p] !== 0xFF) throw new Error('JPEG 구조를 읽을 수 없습니다');
+    let m = d[p + 1]; if (m === 0xFF) { p++; continue; }
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { p += 2; continue; }
+    if (m === 0xD9 || m === 0xDA) break;
+    const len = u16(d, p + 2), s = p + 4;
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC)
+      info = { bpc: d[s], h: u16(d, s + 1), w: u16(d, s + 3), nc: d[s + 5] };
+    else if (m === 0xEE && ascii(d, s, 5) === 'Adobe') adobe = true;
+    else if (m === 0xE2 && ascii(d, s, 11) === 'ICC_PROFILE') icc.push([d[s + 12], d.subarray(s + 14, p + 2 + len)]);
+    else if (m === 0xE1 && ascii(d, s, 4) === 'Exif') orient = exifOrient(d, s + 6, p + 2 + len) || 1;
+    p += 2 + len;
+  }
+  if (!info || !info.w || !info.h) throw new Error('JPEG 크기 정보를 찾지 못했습니다');
+  if (![1, 3, 4].includes(info.nc)) throw new Error('지원하지 않는 JPEG 색 구성입니다');
+  icc.sort((a, b) => a[0] - b[0]);
+  return { kind: 'JPEG', w: info.w, h: info.h, nc: info.nc, bpc: info.bpc, adobe, orient, icc: icc.length ? cat(icc.map(x => x[1])) : null };
+}
+function exifOrient(d, t, end) {
+  try {
+    const le = d[t] === 0x49, r16 = p => le ? d[p] | d[p + 1] << 8 : u16(d, p);
+    const r32 = p => le ? (d[p] | d[p + 1] << 8 | d[p + 2] << 16 | d[p + 3] << 24) >>> 0 : u32(d, p);
+    const ifd = t + r32(t + 4), n = r16(ifd);
+    for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (e + 12 > end) break; if (r16(e) === 0x0112) { const v = r16(e + 8); return v >= 1 && v <= 8 ? v : 1; } }
+  } catch {}
+  return 1;
+}
+
+/* ---------- PNG: chunks; compressed IDAT passed through when PDF can take it as is ---------- */
+function parsePng(d) {
+  let p = 8, ihdr, plte = null, trns = null, icc = null; const idat = [];
+  while (p + 8 <= d.length) {
+    const len = u32(d, p), type = ascii(d, p + 4, 4), c = d.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') ihdr = { w: u32(c, 0), h: u32(c, 4), bd: c[8], ct: c[9], il: c[12] };
+    else if (type === 'PLTE') plte = c;
+    else if (type === 'tRNS') trns = c;
+    else if (type === 'iCCP') { const z = c.indexOf(0); icc = c.subarray(z + 2); }
+    else if (type === 'IDAT') idat.push(c);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (!ihdr || !idat.length) throw new Error('PNG 구조를 읽을 수 없습니다');
+  if (ihdr.ct === 3 && !plte) throw new Error('팔레트가 없는 PNG입니다');
+  return { kind: 'PNG', ...ihdr, plte, trns, icc, idat, orient: 1 };
+}
+
+const CH = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+async function preparePng(m) {
+  const { w, h, bd, ct, il, trns } = m, colorCh = ct === 6 || ct === 2 ? 3 : 1;
+  const out = { w, h, filter: '/FlateDecode' };
+  if (ct === 3) {
+    let hex = ''; for (const b of m.plte) hex += b.toString(16).padStart(2, '0');
+    out.cs = `[/Indexed ${m.icc ? 'ICC' : '/DeviceRGB'} ${m.plte.length / 3 - 1} <${hex}>]`;
+  } else out.cs = colorCh === 3 ? '/DeviceRGB' : '/DeviceGray';
+  out.iccN = ct === 0 || ct === 4 ? 1 : 3; out.icc = m.icc; out.iccFiltered = true;
+  out.bpc = bd;
+  if (trns && (ct === 0 || ct === 2)) {
+    const lim = (1 << bd) - 1, v = [0, 2, 4].slice(0, ct === 0 ? 1 : 3).map(o => u16(trns, o) & lim);
+    out.mask = '[' + v.map(x => x + ' ' + x).join(' ') + ']';
+  }
+  const needAlpha = ct === 4 || ct === 6 || (ct === 3 && trns);
+  if (!il && !needAlpha) { // pure pass-through of the compressed stream
+    out.data = cat(m.idat);
+    out.parms = `<</Predictor 15 /Colors ${colorCh} /BitsPerComponent ${bd} /Columns ${w}>>`;
+    return out;
+  }
+  // lossless re-pack: inflate, unfilter, split colour/alpha, deflate again
+  const raw = await inflate(cat(m.idat)), ch = CH[ct], bpp = Math.max(1, ch * bd >> 3);
+  const cRow = Math.ceil(w * colorCh * bd / 8), col = new Uint8Array(cRow * h);
+  const aBd = ct === 3 ? 8 : bd, aRow = Math.ceil(w * aBd / 8), alpha = needAlpha ? new Uint8Array(aRow * h) : null;
+  const passes = il ? [[0,0,8,8],[4,0,8,8],[0,4,4,8],[2,0,4,4],[0,2,2,4],[1,0,2,2],[0,1,1,2]] : [[0,0,1,1]];
+  const get = (r, o, i) => bd === 8 ? r[o + i] : bd === 16 ? r[o + 2 * i] << 8 | r[o + 2 * i + 1] : (r[o + (i * bd >> 3)] >> (8 - bd - (i * bd & 7))) & ((1 << bd) - 1);
+  const set = (b, o, i, v, k) => { if (k === 8) b[o + i] = v; else if (k === 16) { b[o + 2 * i] = v >> 8; b[o + 2 * i + 1] = v & 255; } else b[o + (i * k >> 3)] |= v << (8 - k - (i * k & 7)); };
+  let pos = 0;
+  for (const [xs, ys, dx, dy] of passes) {
+    const pw = w > xs ? Math.ceil((w - xs) / dx) : 0, ph = h > ys ? Math.ceil((h - ys) / dy) : 0;
+    if (!pw || !ph) continue;
+    const rb = Math.ceil(pw * ch * bd / 8); let prev = new Uint8Array(rb), cur;
+    for (let y = 0; y < ph; y++) {
+      const f = raw[pos]; cur = raw.subarray(pos + 1, pos + 1 + rb); pos += rb + 1;
+      if (cur.length < rb) throw new Error('PNG 데이터가 잘렸습니다');
+      for (let i = 0; i < rb; i++) {
+        const a = i >= bpp ? cur[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+        let v = 0;
+        if (f === 1) v = a; else if (f === 2) v = b; else if (f === 3) v = (a + b) >> 1;
+        else if (f === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); v = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+        cur[i] = (cur[i] + v) & 255;
+      }
+      const Y = ys + y * dy, co = Y * cRow, ao = Y * aRow;
+      for (let x = 0; x < pw; x++) {
+        const X = xs + x * dx;
+        for (let k = 0; k < colorCh; k++) set(col, co, X * colorCh + k, get(cur, 0, x * ch + k), bd);
+        if (alpha) {
+          const av = ct === 3 ? (() => { const ix = get(cur, 0, x); return ix < trns.length ? trns[ix] : 255; })() : get(cur, 0, x * ch + ch - 1);
+          set(alpha, ao, X, av, aBd);
+        }
+      }
+      prev = cur;
+    }
+  }
+  out.data = await deflate(col);
+  if (alpha) out.smask = { data: await deflate(alpha), bpc: aBd };
+  return out;
+}
+
+function prepareJpeg(m) {
+  return { w: m.w, h: m.h, bpc: m.bpc, filter: '/DCTDecode', data: m.bytes,
+    cs: m.nc === 1 ? '/DeviceGray' : m.nc === 3 ? '/DeviceRGB' : '/DeviceCMYK', iccN: m.nc, icc: m.icc, iccFiltered: false,
+    decode: m.nc === 4 && m.adobe ? '[1 0 1 0 1 0 1 0]' : null };
+}
+
+/* ---------- PDF writer ---------- */
+const latin = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; };
+const utf16hex = s => { let h = 'FEFF'; for (const c of s) { const cp = c.codePointAt(0); const u = cp > 0xFFFF ? [0xD800 + ((cp - 0x10000) >> 10), 0xDC00 + ((cp - 0x10000) & 1023)] : [cp]; for (const x of u) h += x.toString(16).padStart(4, '0').toUpperCase(); } return '<' + h + '>'; };
+const num = n => (Math.round(n * 10000) / 10000).toString();
+function orientMatrix(o, dw, dh) { // maps the image unit square onto the displayed page
+  return { 1: [dw,0,0,dh,0,0], 2: [-dw,0,0,dh,dw,0], 3: [-dw,0,0,-dh,dw,dh], 4: [dw,0,0,-dh,0,dh],
+           5: [0,-dh,-dw,0,dw,dh], 6: [0,-dh,dw,0,0,dh], 7: [0,dh,dw,0,0,0], 8: [0,dh,-dw,0,dw,0] }[o];
+}
+
+async function buildPdf(src, title, useExif, onProg) {
+  const parts = [], off = []; let pos = 0, n = 3;
+  const put = x => { if (typeof x === 'string') x = latin(x); parts.push(x); pos += x.length; };
+  const obj = (id, body) => { off[id] = pos; put(`${id} 0 obj\n${body}\nendobj\n`); };
+  const stream = (id, dict, data) => { off[id] = pos; put(`${id} 0 obj\n<<${dict} /Length ${data.length}>>\nstream\n`); put(data); put('\nendstream\nendobj\n'); };
+  put('%PDF-1.7\n'); put(new Uint8Array([37, 0xE2, 0xE3, 0xCF, 0xD3, 10]));
+  const dims = src.map(m => { const sw = useExif && m.orient >= 5; return [sw ? m.h : m.w, sw ? m.w : m.h]; });
+  const scale = Math.min(1, 14400 / Math.max(...dims.flat())); // PDF viewers cap a page side at 14400 pt
+  const kids = [];
+  for (let i = 0; i < src.length; i++) {
+    const m = src[i], im = m.kind === 'JPEG' ? prepareJpeg(m) : await preparePng(m);
+    const imId = ++n, pgId = ++n, ctId = ++n; let extra = '';
+    let cs = im.cs;
+    if (im.icc) {
+      const iccId = ++n, alt = im.iccN === 1 ? '/DeviceGray' : im.iccN === 3 ? '/DeviceRGB' : '/DeviceCMYK';
+      stream(iccId, `/N ${im.iccN} /Alternate ${alt}${im.iccFiltered ? ' /Filter /FlateDecode' : ''}`, im.icc);
+      cs = cs.includes('ICC') ? cs.replace('ICC', `[/ICCBased ${iccId} 0 R]`) : `[/ICCBased ${iccId} 0 R]`;
+    } else cs = cs.replace('ICC', '/DeviceRGB');
+    if (im.smask) { const sId = ++n; stream(sId, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceGray /BitsPerComponent ${im.smask.bpc} /Filter /FlateDecode`, im.smask.data); extra += ` /SMask ${sId} 0 R`; }
+    if (im.mask) extra += ` /Mask ${im.mask}`;
+    if (im.decode) extra += ` /Decode ${im.decode}`;
+    if (im.parms) extra += ` /DecodeParms ${im.parms}`;
+    stream(imId, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace ${cs} /BitsPerComponent ${im.bpc} /Filter ${im.filter}${extra}`, im.data);
+    const [dw, dh] = dims[i].map(v => v * scale);
+    const mtx = orientMatrix(useExif ? m.orient : 1, dw, dh).map(num).join(' ');
+    stream(ctId, '', latin(`q ${mtx} cm /Im0 Do Q`));
+    obj(pgId, `<</Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(dw)} ${num(dh)}] /Resources <</XObject <</Im0 ${imId} 0 R>>>> /Contents ${ctId} 0 R>>`);
+    kids.push(pgId);
+    onProg((i + 1) / src.length);
+    if (i % 8 === 7) await new Promise(r => setTimeout(r));
+  }
+  obj(1, '<</Type /Catalog /Pages 2 0 R /PageLayout /OneColumn>>');
+  obj(2, `<</Type /Pages /Count ${kids.length} /Kids [${kids.map(k => k + ' 0 R').join(' ')}]>>`);
+  obj(3, `<</Title ${utf16hex(title)} /Producer (Webtoon PDF merger)>>`);
+  const xref = pos; let x = `xref\n0 ${n + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= n; i++) x += String(off[i]).padStart(10, '0') + ' 00000 n \n';
+  put(x + `trailer\n<</Size ${n + 1} /Root 1 0 R /Info 3 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+/* ---------- adding files ---------- */
+async function readEntry(e) {
+  if (e.isFile) return [await new Promise((ok, no) => e.file(ok, no))];
+  if (!e.isDirectory) return [];
+  const r = e.createReader(), all = [];
+  for (;;) { const b = await new Promise((ok, no) => r.readEntries(ok, no)); if (!b.length) break; all.push(...b); }
+  all.sort((a, b) => coll.compare(a.name, b.name));
+  const out = []; for (const c of all) out.push(...await readEntry(c)); return out;
+}
+async function addFiles(files) {
+  const fresh = [], bad = [];
+  for (const f of files) {
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let m;
+      if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) m = parseJpeg(bytes);
+      else if (u32(bytes, 0) === 0x89504E47) m = parsePng(bytes);
+      else { if (!/^\./.test(f.name)) bad.push(f.name + ' (JPEG/PNG 아님)'); continue; }
+      fresh.push(Object.assign(m, { id: ++seq, name: f.webkitRelativePath || f.name, bytes, size: f.size, url: URL.createObjectURL(f) }));
+    } catch (e) { bad.push(f.name + ' (' + e.message + ')'); }
+  }
+  if (fresh.length) {
+    if ($('autoSort').checked) fresh.sort((a, b) => coll.compare(a.name, b.name));
+    snap(); items = items.concat(fresh);
+    if (items.length === fresh.length) $('fname').value = guessName(fresh);
+    render();
+  }
+  if (bad.length) toast(`${bad.length}개 건너뜀: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' …' : ''}`);
+  else if (fresh.length) toast(`${fresh.length}장 추가했습니다`);
+}
+function guessName(a) {
+  const folder = a[0].name.includes('/') ? a[0].name.split('/').slice(-2, -1)[0] : '';
+  if (folder) return folder;
+  let p = a[0].name.replace(/\.[^.]+$/, ''); for (const x of a) while (!x.name.startsWith(p)) p = p.slice(0, -1);
+  p = p.replace(/[\s_\-.(]*\d*$/, '').trim();
+  return p || '웹툰';
+}
+
+/* ---------- list rendering & ordering ---------- */
+const snap = () => { hist.push(items.slice()); if (hist.length > 50) hist.shift(); };
+const grip = '<svg viewBox="0 0 18 22" aria-hidden="true"><g fill="currentColor">' + [3, 11, 19].map(y => `<circle cx="5" cy="${y}" r="2"/><circle cx="13" cy="${y}" r="2"/>`).join('') + '</g></svg>';
+function render() {
+  list.innerHTML = items.map((m, i) => `<li class="it" data-id="${m.id}">
+    <button class="grip" type="button" aria-label="끌어서 순서 바꾸기">${grip}</button>
+    <span class="no">${i + 1}</span>
+    <span class="thumb"><img src="${m.url}" alt="" loading="lazy" decoding="async"></span>
+    <span class="meta"><b>${esc(m.name)}</b><small>${m.kind} · ${m.w}×${m.h} · ${mb(m.size)}</small></span>
+    <span class="acts"><button type="button" data-a="up" aria-label="위로">↑</button><button type="button" data-a="down" aria-label="아래로">↓</button><button type="button" data-a="del" aria-label="빼기">✕</button></span></li>`).join('');
+  $('empty').hidden = items.length > 0; $('hint').hidden = !items.length;
+  $('sPages').textContent = items.length;
+  $('sSize').textContent = mb(items.reduce((s, m) => s + m.size, 0));
+  $('go').disabled = !items.length; $('undo').disabled = !hist.length;
+  $('mbar').hidden = !items.length; $('mPages').textContent = items.length + '쪽';
+  for (const b of ['sortAsc', 'sortDesc', 'clear']) $(b).disabled = !items.length;
+}
+const renumber = () => list.querySelectorAll('.no').forEach((e, i) => e.textContent = i + 1);
+
+list.addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const id = +b.closest('li').dataset.id, i = items.findIndex(m => m.id === id), a = b.dataset.a;
+  if (a === 'del') { snap(); items.splice(i, 1); }
+  else { const j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= items.length) return; snap(); [items[i], items[j]] = [items[j], items[i]]; }
+  render();
+  const again = list.querySelector(`li[data-id="${id}"] button[data-a="${a}"]`); again?.focus();
+});
+
+// pointer-based drag (works with mouse, pen and touch)
+let drag = null;
+list.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.grip'); if (!g) return;
+  e.preventDefault(); const li = g.closest('li');
+  drag = { li, startY: e.clientY, before: items.slice() }; g.setPointerCapture(e.pointerId);
+  li.classList.add('drag'); document.body.classList.add('dragging');
+});
+list.addEventListener('pointermove', e => {
+  if (!drag) return; drag.y = e.clientY; moveTo(e.clientY);
+  const edge = 60, vh = innerHeight; drag.speed = e.clientY < edge ? -(edge - e.clientY) / 3 : e.clientY > vh - edge ? (e.clientY - vh + edge) / 3 : 0;
+  if (drag.speed && !drag.raf) { const step = () => { if (!drag || !drag.speed) { if (drag) drag.raf = 0; return; } scrollBy(0, drag.speed); moveTo(drag.y); drag.raf = requestAnimationFrame(step); }; drag.raf = requestAnimationFrame(step); }
+});
+function moveTo(y) {
+  for (const li of list.children) {
+    if (li === drag.li) continue;
+    const r = li.getBoundingClientRect();
+    if (y > r.top && y < r.bottom) { const after = y > r.top + r.height / 2; list.insertBefore(drag.li, after ? li.nextSibling : li); renumber(); break; }
+  }
+}
+const endDrag = () => {
+  if (!drag) return; const ids = [...list.children].map(li => +li.dataset.id);
+  const map = new Map(items.map(m => [m.id, m])), next = ids.map(id => map.get(id));
+  if (next.some((m, i) => m !== items[i])) { hist.push(drag.before); items = next; }
+  drag.li.classList.remove('drag'); document.body.classList.remove('dragging'); drag = null; render();
+};
+list.addEventListener('pointerup', endDrag); list.addEventListener('pointercancel', endDrag);
+
+$('sortAsc').onclick = () => { snap(); items.sort((a, b) => coll.compare(a.name, b.name)); render(); };
+$('sortDesc').onclick = () => { snap(); items.sort((a, b) => coll.compare(b.name, a.name)); render(); };
+$('clear').onclick = () => { snap(); items = []; render(); };
+const undo = () => { if (!hist.length) return; items = hist.pop(); render(); };
+$('undo').onclick = undo;
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT/.test(e.target.tagName)) { e.preventDefault(); undo(); } });
+
+/* ---------- drop zone ---------- */
+drop.onclick = () => pick.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } };
+pick.onchange = () => { addFiles([...pick.files]); pick.value = ''; };
+let depth = 0;
+addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { depth++; document.body.classList.add('over'); } });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('over'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault(); depth = 0; document.body.classList.remove('over');
+  const dt = e.dataTransfer; if (!dt) return;
+  const entries = [...dt.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (entries.length) { const fs = []; for (const en of entries) fs.push(...await readEntry(en)); addFiles(fs); }
+  else addFiles([...dt.files]);
+});
+
+/* ---------- demo images ---------- */
+$('demo').onclick = async () => {
+  const cols = [['#ffd23f', '#141414'], ['#3fa7ff', '#ffffff'], ['#ff4d3d', '#ffffff']], fs = [];
+  for (let i = 0; i < 3; i++) {
+    const c = document.createElement('canvas'); c.width = 720; c.height = 960; const g = c.getContext('2d');
+    g.fillStyle = cols[i][0]; g.fillRect(0, 0, 720, 960); g.fillStyle = cols[i][1];
+    g.font = '400 220px "Black Han Sans", sans-serif'; g.textAlign = 'center'; g.fillText(String(i + 1), 360, 560);
+    g.font = '500 40px "Noto Sans KR", sans-serif'; g.fillText('예시 컷 ' + (i + 1), 360, 680);
+    fs.push(new File([await new Promise(r => c.toBlob(r, 'image/png'))], `예시_${String(i + 1).padStart(3, '0')}.png`, { type: 'image/png' }));
+  }
+  addFiles(fs.reverse());
+};
+
+/* ---------- make & save ---------- */
+async function saveBlob(blob, name) {
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); return '저장했습니다'; }
+    catch (e) { if (e?.code === 'declined') return '저장을 취소했습니다'; if (e?.code === 'rate_limited') return '잠시 후 다시 눌러 주세요'; if (e?.code === 'host_unavailable') return '이 앱에서는 저장할 수 없습니다. 브라우저나 컴퓨터에서 열어 주세요'; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return '다운로드를 시작했습니다';
+}
+$('go').onclick = async () => {
+  const go = $('go'), msg = $('msg'), make = $('make');
+  const title = $('fname').value.trim().replace(/\.pdf$/i, '') || '웹툰';
+  if (go.disabled) return;
+  go.disabled = $('mgo').disabled = true; msg.className = 'msg'; msg.textContent = '만드는 중…'; make.classList.add('busy');
+  try {
+    const blob = await buildPdf(items.slice(), title, $('exif').checked, f => { $('barI').style.width = (f * 100).toFixed(1) + '%'; msg.textContent = `만드는 중… ${Math.round(f * items.length)}/${items.length}쪽`; });
+    const r = await saveBlob(blob, title.replace(/[\\/:*?"<>|]/g, '_') + '.pdf');
+    msg.textContent = `${items.length}쪽 · ${mb(blob.size)} PDF — ${r}`;
+  } catch (e) { msg.className = 'msg bad'; msg.textContent = '만들지 못했습니다: ' + (e.message || e); }
+  finally { go.disabled = !items.length; $('mgo').disabled = false; make.classList.remove('busy'); $('barI').style.width = '0'; }
+};
+$('mgo').onclick = () => { $('make').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('go').click(); };
+render();
+}
+</script>
+</body>
+</html>
